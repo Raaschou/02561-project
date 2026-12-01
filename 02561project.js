@@ -205,7 +205,7 @@ async function main() {
     });
 
 
-    const uniformBufferSize = (4 * 16) * 2 + 4 * 4; // 4x4 matrix * 2 + vec3
+    const uniformBufferSize = (4 * 16) * 3 + 4 * 4; // 4x4 matrix * 2 + vec3
 
     const eyeUniBuffer = device.createBuffer({
         size: uniformBufferSize,
@@ -276,18 +276,20 @@ async function main() {
     let lightViewProj = mult(projectionMatrix, lightView)
 
     // Set uniform data
-    const uniformArraySize = 16 + 16 + 3 // 4x4 * 2 + 1*3
+    const uniformArraySize = 16 + 16 + 16 + 3 // 4x4 * 2 + 1*3
     const mat4Length = flatten(mat4()).length
 
     let eyeData = new Float32Array(uniformArraySize);
     eyeData.set(flatten(transformationMatrix));
-    eyeData.set(flatten(lightViewProj), mat4Length);
-    eyeData.set(flatten(pointLight), mat4Length * 2);
+    eyeData.set(flatten(viewMatrix), mat4Length);
+    eyeData.set(flatten(lightViewProj), mat4Length * 2);
+    eyeData.set(flatten(pointLight), mat4Length * 3);
 
     let depthData = new Float32Array(uniformArraySize);
-    depthData.set(flatten(transformationMatrix));
-    depthData.set(flatten(lightViewProj), mat4Length);
-    depthData.set(flatten(pointLight), mat4Length * 2);
+    eyeData.set(flatten(transformationMatrix));
+    depthData.set(flatten(viewMatrix), mat4Length);
+    depthData.set(flatten(lightViewProj), mat4Length * 2);
+    depthData.set(flatten(pointLight), mat4Length * 3);
 
     device.queue.writeBuffer(eyeUniBuffer, 0, eyeData);
     device.queue.writeBuffer(depthUniBuffer, 0, depthData);
