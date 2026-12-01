@@ -7,8 +7,18 @@ struct VSOut {
 
 struct Uniforms {
     modelViewProjMat: mat4x4f,
+    modelViewMat: mat4x4f,
     lightViewProjeMat: mat4x4f,
     lightPos: vec3f,
+}
+
+struct A2V {
+    pos: vec4f,
+    normal: vec3f,
+}
+struct V2F {
+    hpos: vec4f,
+    dist: f32,
 }
 
 @group(0) @binding(0)
@@ -70,6 +80,42 @@ fn shadeSkin(skinLUT: sampler, N: vec3f, L: vec3f, H: vec3f,
     return vec4f()
 } */
 
+// 16.3 from gpu gems
+fn lightProjection(in: A2V, modelViewProjMat: mat4x4f, modelViewMat: mat4x4f, grow: f32) -> V2F {
+    // Initialization here so we can assign hpos and dist
+    var<function> out: V2F;
+
+    // var instad of let
+    // Work around because += can only be used with lhs reference
+    var p = in.pos;
+    p += vec4f(in.normal * grow, 0);
+
+    // scale vertex along normal
+    out.hpos = modelViewProjMat * p;
+    out.dist = length(modelViewMat * in.pos);
+    return out;
+}
+
+// 16.4 from GPU Gems
+fn trace(
+    point: vec3f,
+    lightMatrix: mat4x4f,
+    lightTexMatrix: mat4x4f,
+    depthMatrix: texture_2d<f32>,
+) -> vec4f {
+    let texCoord = lightTexMatrix * vec4f(point, 1.0);
+    // get distance from light at entry point
+    let d_i = lightTexMatrix * texCoord.xyzw;
+    // transform position to light space
+    let Plight = lightMatrix * vec4f(point, 1.0);
+    // distance of this pixel from light (exit)
+    let d_o = length(Plight);
+    // calculate depth
+    let s = d_o - d_i;
+
+    return s;
+}
+
 @fragment
 fn main_fs(in: VSOut) -> @location(0) vec4f {
     let depth = textureLoad(depthMap, vec2i(in.texCoord), 0).xy;
@@ -84,5 +130,18 @@ fn main_fs(in: VSOut) -> @location(0) vec4f {
     // Temporary grey coloring, because in.color is 
     // coloring teapot white with no shading
     let grey = vec3f(0.75);
+
+    var<function> out: V2F;
+
+    // var instad of let
+    // Work around because += can only be used with lhs reference
+    var p = in.position;
+    const grow = 0.003;
+    p += vec4f(in.normal * grow, 0);
+
+    // scale vertex along normal
+    out.hpos = uniforms.modelViewProjMat * p;
+    out.dist = length(uniforms.modelViewMat * p);
+    return vec4f(730 - vec3f(out.dist), 1);
     return vec4f(grey * wrapDiffuse + scatterColor, 1);
 }
