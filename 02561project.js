@@ -124,10 +124,15 @@ async function main() {
 
 
 
-    // Import wgsl file
+    // Import wgsl files
     const wgslfile = document.getElementById("wgsl").src;
     const wgslcode = await fetch(wgslfile, { cache: "reload" }).then(r => r.text());
     const wgsl = device.createShaderModule({ code: wgslcode });
+
+    const depthFile = document.getElementById("depth").src;
+    const depthCode = await fetch(depthFile, { cache: "reload" }).then(r => r.text());
+    const depthWgsl = device.createShaderModule({ code: depthCode });
+
 
     const bindGroupLayout = device.createBindGroupLayout({
         entries: [
@@ -171,7 +176,41 @@ async function main() {
         multisample: { count: 4 },
     });
 
+    // Depth specific pipeline and layout
+    const depthBindGroupLayout = device.createBindGroupLayout({
+        entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: {}, },],
+    });
 
+
+    const depthPipelineLayout = device.createPipelineLayout({
+        bindGroupLayouts: [depthBindGroupLayout],
+    });
+    const depthPipeline = device.createRenderPipeline({
+        label: "depthPipeline",
+        layout: depthPipelineLayout,
+        vertex: {
+            module: depthWgsl,
+            entryPoint: 'main_vs_depth',
+            buffers: [
+                objPosBufferLayout,
+            ],
+        },
+        /* fragment: {
+            module: depthWgsl,
+            entryPoint: 'main_fs_depth',
+            targets: [{ format: canvasFormat }],
+        }, */
+        depthStencil: {
+            depthWriteEnabled: true,
+            depthCompare: 'less',
+            format: "depth32float"
+        },
+        primitive: {
+            topology: 'triangle-list',
+            frontFace: "ccw",
+            cullMode: "back",
+        },
+    });
 
     const canvasTexture = context.getCurrentTexture();
 
@@ -238,19 +277,11 @@ async function main() {
 
     const depthBindGroup = device.createBindGroup({
         label: "depth bindgroup",
-        layout: pipeline.getBindGroupLayout(0),
+        layout: depthPipeline.getBindGroupLayout(0),
         entries: [
             {
                 binding: 0,
                 resource: { buffer: depthUniBuffer },
-            },
-            {
-                binding: 1,
-                resource: depthMap.createView()
-            },
-            {
-                binding: 2,
-                resource: depthMap.sampler
             },
         ],
     });
@@ -286,7 +317,7 @@ async function main() {
     eyeData.set(flatten(pointLight), mat4Length * 3);
 
     let depthData = new Float32Array(uniformArraySize);
-    eyeData.set(flatten(transformationMatrix));
+    depthData.set(flatten(transformationMatrix));
     depthData.set(flatten(viewMatrix), mat4Length);
     depthData.set(flatten(lightViewProj), mat4Length * 2);
     depthData.set(flatten(pointLight), mat4Length * 3);
@@ -296,6 +327,23 @@ async function main() {
 
     function render() {
         const encoder = device.createCommandEncoder();
+        const depthPass = encoder.beginRenderPass({
+            label: "Depth pass",
+            colorAttachments: [],
+            depthStencilAttachment: {
+                view: depthMap.createView(),
+                depthClearValue: 1.0,
+                depthLoadOp: 'clear',
+                depthStoreOp: 'store',
+            },
+        })
+        depthPass.setPipeline(depthPipeline);
+        depthPass.setVertexBuffer(0, objPosBuffer);
+        depthPass.setIndexBuffer(objIndexBuffer, 'uint32');
+        depthPass.setBindGroup(0, depthBindGroup);
+
+        depthPass.drawIndexed(objIndices.length);
+        depthPass.end();
 
         const pass = encoder.beginRenderPass({
             label: "render pass",

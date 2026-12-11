@@ -142,6 +142,6 @@ fn main_fs(in: VSOut) -> @location(0) vec4f {
     // scale vertex along normal
     out.hpos = uniforms.modelViewProjMat * p;
     out.dist = length(uniforms.modelViewMat * p);
-    return vec4f(730 - vec3f(out.dist), 1);
+
     return vec4f(grey * wrapDiffuse + scatterColor, 1);
 }
