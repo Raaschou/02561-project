@@ -8,7 +8,8 @@ struct VSOut {
 struct Uniforms {
     modelViewProjMat: mat4x4f,
     modelViewMat: mat4x4f,
-    lightViewProjeMat: mat4x4f,
+    lightViewMat: mat4x4f,
+    lightViewProjMat: mat4x4f,
     lightPos: vec3f,
 }
 
@@ -44,70 +45,16 @@ fn main_vs(
     return vsOut;
 }
 
-/* // Example 16-1 rewritten in WGSL
-fn generateSkinLUT(pos: vec2f) -> vec4f {
-    let wrap = 0.2;
-    let scatterWidth = 0.3;
-    let scatterColor = vec3f(0.15, 0.0, 0.0);
-    let shininess = 40.0;
-
-    // remap from [0, 1] to [-1, 1]
-    let NdotL = pos.x * 2 - 1;
-    let NdotH = pos.y * 2 - 1;
-
-    let NdotL_wrap = (NdotL + wrap) / (1 + wrap);
-    let diffuse = max(0, NdotL_wrap);
-
-    // add color tint at transition from light to dark
-    let scatter = smoothstep(0.0, scatterWidth, NdotL_wrap)
-        * smoothstep(scatterWidth * 2.0, scatterWidth, NdotL_wrap);
-
-    var specular = pow(NdotH, shininess);
-    if NdotL_wrap <= 0 {
-        specular = 0.0;
-    }
-
-    let shading = diffuse + scatter * scatterColor;
-
-    return vec4f(shading, specular);
-}
-
-fn shadeSkin(skinLUT: sampler, N: vec3f, L: vec3f, H: vec3f,
-                diffuseColor: vec3f,  specularColor: vec3f) -> vec4f {
-    let nDotL = dot(L, N);
-    let nDotH = dot(H, N);
-    let light = textureLoad(generateSkinLUT )
-    return vec4f()
-} */
-
-// 16.3 from gpu gems
-fn lightProjection(in: A2V, modelViewProjMat: mat4x4f, modelViewMat: mat4x4f, grow: f32) -> V2F {
-    // Initialization here so we can assign hpos and dist
-    var<function> out: V2F;
-
-    // var instad of let
-    // Work around because += can only be used with lhs reference
-    var p = in.pos;
-    p += vec4f(in.normal * grow, 0);
-
-    // scale vertex along normal
-    out.hpos = modelViewProjMat * p;
-    out.dist = length(modelViewMat * in.pos);
-    return out;
-}
-
 // 16.4 from GPU Gems
-fn trace(
-    point: vec3f,
-    lightMatrix: mat4x4f,
-    lightTexMatrix: mat4x4f,
-    depthMatrix: texture_2d<f32>,
-) -> vec4f {
-    let texCoord = lightTexMatrix * vec4f(point, 1.0);
+fn trace(point: vec3f, depthMatrix: texture_2d<f32>) -> f32 {
+    let texCoord = uniforms.lightViewProjMat * vec4f(point, 1.0);
     // get distance from light at entry point
-    let d_i = lightTexMatrix * texCoord.xyzw;
+    let ndc = texCoord.xyz / texCoord.w;
+    let uv = ndc.xy * 0.5 + 0.5;
+    let d_i = textureLoad(depthMatrix, vec2<i32>(uv), 0).r;
+    //let d_i = vec4f(1.0);
     // transform position to light space
-    let Plight = lightMatrix * vec4f(point, 1.0);
+    let Plight = uniforms.lightViewMat * vec4f(point, 1.0);
     // distance of this pixel from light (exit)
     let d_o = length(Plight);
     // calculate depth
@@ -131,17 +78,9 @@ fn main_fs(in: VSOut) -> @location(0) vec4f {
     // coloring teapot white with no shading
     let grey = vec3f(0.75);
 
-    var<function> out: V2F;
-
-    // var instad of let
-    // Work around because += can only be used with lhs reference
-    var p = in.position;
-    const grow = 0.003;
-    p += vec4f(in.normal * grow, 0);
-
-    // scale vertex along normal
-    out.hpos = uniforms.modelViewProjMat * p;
-    out.dist = length(uniforms.modelViewMat * p);
-
+    let s = trace(in.position.xyz, depthMap);
+    let albedo = 0.75;
+    let eval = exp(-s * albedo);
+    return vec4f(vec3f(s), 1);
     return vec4f(grey * wrapDiffuse + scatterColor, 1);
 }

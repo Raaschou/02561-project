@@ -193,13 +193,14 @@ async function main() {
             entryPoint: 'main_vs_depth',
             buffers: [
                 objPosBufferLayout,
+                objNormalBufferLayout
             ],
         },
-        /* fragment: {
+        fragment: {
             module: depthWgsl,
             entryPoint: 'main_fs_depth',
             targets: [{ format: canvasFormat }],
-        }, */
+        },
         depthStencil: {
             depthWriteEnabled: true,
             depthCompare: 'less',
@@ -240,11 +241,10 @@ async function main() {
 
     depthMap.sampler = device.createSampler({
         label: "depthMap sampler",
-
     });
 
 
-    const uniformBufferSize = (4 * 16) * 3 + 4 * 4; // 4x4 matrix * 2 + vec3
+    const uniformBufferSize = (4 * 16) * 4 + 4 * 4; // 4x4 matrix * 4 + vec3
 
     const eyeUniBuffer = device.createBuffer({
         size: uniformBufferSize,
@@ -278,12 +278,7 @@ async function main() {
     const depthBindGroup = device.createBindGroup({
         label: "depth bindgroup",
         layout: depthPipeline.getBindGroupLayout(0),
-        entries: [
-            {
-                binding: 0,
-                resource: { buffer: depthUniBuffer },
-            },
-        ],
+        entries: [{ binding: 0, resource: { buffer: depthUniBuffer } }],
     });
 
 
@@ -307,18 +302,19 @@ async function main() {
     let lightViewProj = mult(projectionMatrix, lightView)
 
     // Set uniform data
-    const uniformArraySize = 16 + 16 + 16 + 3 // 4x4 * 2 + 1*3
+    const uniformArraySize = 16 + 16 + 16 + 16 + 3 // 4x4 * 4 + 1*3
     const mat4Length = flatten(mat4()).length
 
     let eyeData = new Float32Array(uniformArraySize);
     eyeData.set(flatten(transformationMatrix));
     eyeData.set(flatten(viewMatrix), mat4Length);
-    eyeData.set(flatten(lightViewProj), mat4Length * 2);
-    eyeData.set(flatten(pointLight), mat4Length * 3);
+    eyeData.set(flatten(lightView), mat4Length * 2);
+    eyeData.set(flatten(lightViewProj), mat4Length * 3);
+    eyeData.set(flatten(pointLight), mat4Length * 4);
 
     let depthData = new Float32Array(uniformArraySize);
     depthData.set(flatten(transformationMatrix));
-    depthData.set(flatten(viewMatrix), mat4Length);
+    depthData.set(flatten(lightView), mat4Length);
     depthData.set(flatten(lightViewProj), mat4Length * 2);
     depthData.set(flatten(pointLight), mat4Length * 3);
 
@@ -329,7 +325,13 @@ async function main() {
         const encoder = device.createCommandEncoder();
         const depthPass = encoder.beginRenderPass({
             label: "Depth pass",
-            colorAttachments: [],
+            colorAttachments: [{
+                view: canvasTexture.createView(),
+                label: "depth color att.",
+                loadOp: "clear",
+                clearValue: [0.5, 0.5, 0.5, 1.0],
+                storeOp: "store",
+            }],
             depthStencilAttachment: {
                 view: depthMap.createView(),
                 depthClearValue: 1.0,
@@ -339,6 +341,7 @@ async function main() {
         })
         depthPass.setPipeline(depthPipeline);
         depthPass.setVertexBuffer(0, objPosBuffer);
+        depthPass.setVertexBuffer(1, objNormalBuffer);
         depthPass.setIndexBuffer(objIndexBuffer, 'uint32');
         depthPass.setBindGroup(0, depthBindGroup);
 
