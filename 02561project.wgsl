@@ -69,6 +69,25 @@ fn trace(point: vec3f) -> f32 {
 fn main_fs(in: VSOut) -> @location(0) vec4f {
     let depth = textureLoad(depthMap, vec2i(in.texCoord), 0).xy;
     let wrap = 0.75;
+    let white = vec3f(1.0);
+    let red = vec3f(0.75, 0.0, 0.0);
+
+    // Phong implementation from w09p1
+    //let color = textureSample(myTexture, mySampler, in.texCoord);
+    let color = white;
+    let rgb = color.rgb;
+    // Phong
+    let w_i = normalize(uniforms.lightPos - in.worldPos.xyz);
+    let normal = normalize(in.normal);
+    let cos_theta = dot(normal, w_i);
+    let w_r = normalize(2.0 * (dot(w_i, normal)) * normal - w_i);
+    let w_o = normalize(-(in.worldPos.xyz));
+    let specular = select(0.0, pow(max(dot(w_r, w_o), 0.0), shine), cos_theta > 0.0);
+    let L_phong = k_s * specularColor * L_e * pow(max(dot(w_r, w_o), 0), shine);
+    let L_rd = k_d * rgb * L_e * max(cos_theta, 0);
+    let L_ra = k_d * rgb * L_a;
+    let L_o = L_rd + L_phong + L_ra;
+
     // Simple Lambertian shading
     let nDotL = dot(uniforms.lightPos, in.normal);
     let diff = nDotL * 0.5 + 0.5;
