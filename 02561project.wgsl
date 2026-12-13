@@ -14,14 +14,12 @@ struct Uniforms {
     lightPos: vec3f,
 }
 
-struct A2V {
-    pos: vec4f,
-    normal: vec3f,
-}
-struct V2F {
-    hpos: vec4f,
-    dist: f32,
-}
+const k_d: f32 = 0.50;
+const L_e: f32 = 1.0;
+const L_a: f32 = 0.4;
+const shine: f32 = 100.0;
+const k_s: f32 = 0.3;
+const specularColor: vec3f = vec3f(1.0, 1.0, 1.0);
 
 @group(0) @binding(0)
 var<uniform> uniforms: Uniforms;
@@ -53,6 +51,7 @@ fn main_vs(
 fn trace(point: vec3f) -> f32 {
     let texCoord = uniforms.lightViewProjMat * vec4f(point, 1.0);
     // get distance from light at entry point
+
     let d_i = textureLoad(depthMap, vec2i(texCoord.xy), 0).r;
     //let d_i = vec4f(1.0);
     // transform position to light space
@@ -92,17 +91,17 @@ fn main_fs(in: VSOut) -> @location(0) vec4f {
     let nDotL = dot(uniforms.lightPos, in.normal);
     let diff = nDotL * 0.5 + 0.5;
     let diffuse = max(0, nDotL);
-    let scatterColor = vec3f(0.15, 0.0, 0.0);
-    let white = vec3f(1.0);
-    let red = vec3f(0.75, 0.0, 0.0);
+    let scatterColor = vec3f(0.75, 0.05, 0.02);
+
     let wrapDiffuse = max(0, (nDotL + wrap) / (1 + wrap));
     // Temporary grey coloring, because in.color is 
     // coloring teapot white with no shading
     let grey = vec3f(0.75);
 
     let s = trace(in.worldPos.xyz);
-    let albedo = 0.75;
-    let eval = exp(-s * albedo) * red;
-    return vec4f(wrapDiffuse * grey + eval, 1);
-    return vec4f(grey * wrapDiffuse + scatterColor, 1);
+    let sigma_t = 0.4;
+    let eval = exp(-s * sigma_t) * red;
+    // apply sss as simple diffuse
+    let sss = eval * max(0, -nDotL);
+    return vec4f(L_o * white + sss, 1);
 }
