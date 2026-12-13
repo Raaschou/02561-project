@@ -32,7 +32,7 @@ fn main_vs_depth(@location(0) inPos: vec4f, @location(1) inNormal: vec3f) -> VSO
 
     let grow = 0.001;
     // scale vertex along normal
-    // bias to offset shader from model, I think½
+    // scaling to avoid articacts per GPU gems
     var p = inPos;
     p += vec4f(inNormal * grow, 0);
 
@@ -43,5 +43,5 @@ fn main_vs_depth(@location(0) inPos: vec4f, @location(1) inNormal: vec3f) -> VSO
 
 @fragment
 fn main_fs_depth(in: VSOut) -> @location(0) vec4f {
-    return vec4f(vec3f(in.distance), 1);
+    return vec4f(in.distance);
 }

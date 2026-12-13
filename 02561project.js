@@ -28,8 +28,6 @@ async function main() {
     const objVertices = obj.vertices;
     const flatObjVertices = flatten(objVertices);
 
-
-
     const objIndices = obj.indices;
     const flatObjIndices = flatten(objIndices);
 
@@ -115,7 +113,6 @@ async function main() {
             shaderLocation: 3,
         }]
     }
-
 
     device.queue.writeBuffer(objPosBuffer, 0, flatObjVertices);
     device.queue.writeBuffer(objNormalBuffer, 0, flatObjNormals);

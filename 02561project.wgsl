@@ -3,6 +3,7 @@ struct VSOut {
     @location(0) normal: vec3f,
     @location(1) color: vec4f,
     @location(2) texCoord: vec2f,
+    @location(3) worldPos: vec4f,
 }
 
 struct Uniforms {
@@ -42,16 +43,17 @@ fn main_vs(
     vsOut.normal = inNormal;
     vsOut.color = inColor;
     vsOut.texCoord = inCoord;
+
+    // Model mat is identity matrix
+    vsOut.worldPos = inPos;
     return vsOut;
 }
 
 // 16.4 from GPU Gems
-fn trace(point: vec3f, depthMatrix: texture_2d<f32>) -> f32 {
+fn trace(point: vec3f) -> f32 {
     let texCoord = uniforms.lightViewProjMat * vec4f(point, 1.0);
     // get distance from light at entry point
-    let ndc = texCoord.xyz / texCoord.w;
-    let uv = ndc.xy * 0.5 + 0.5;
-    let d_i = textureLoad(depthMatrix, vec2<i32>(uv), 0).r;
+    let d_i = textureLoad(depthMap, vec2i(texCoord.xy), 0).r;
     //let d_i = vec4f(1.0);
     // transform position to light space
     let Plight = uniforms.lightViewMat * vec4f(point, 1.0);
@@ -72,15 +74,16 @@ fn main_fs(in: VSOut) -> @location(0) vec4f {
     let diff = nDotL * 0.5 + 0.5;
     let diffuse = max(0, nDotL);
     let scatterColor = vec3f(0.15, 0.0, 0.0);
-
+    let white = vec3f(1.0);
+    let red = vec3f(0.75, 0.0, 0.0);
     let wrapDiffuse = max(0, (nDotL + wrap) / (1 + wrap));
     // Temporary grey coloring, because in.color is 
     // coloring teapot white with no shading
     let grey = vec3f(0.75);
 
-    let s = trace(in.position.xyz, depthMap);
+    let s = trace(in.worldPos.xyz);
     let albedo = 0.75;
-    let eval = exp(-s * albedo);
-    return vec4f(vec3f(s), 1);
+    let eval = exp(-s * albedo) * red;
+    return vec4f(wrapDiffuse * grey + eval, 1);
     return vec4f(grey * wrapDiffuse + scatterColor, 1);
 }
