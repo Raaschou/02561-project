@@ -15,6 +15,8 @@ async function main() {
 
     context.configure({ device: device, format: canvasFormat });
 
+    const orbitButton = document.getElementById("orbit")
+
 
     // Setup obj using OBJParser instead of subdivider
     const obj_filename = "../3d_models/utah_teapot.obj";
@@ -231,6 +233,7 @@ async function main() {
 
     // Seperate depth map, depth texture is used for culling
     const depthMap = device.createTexture({
+        label: "Depth map",
         size: [canvas.width, canvas.height],
         format: 'depth32float',
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
@@ -278,17 +281,18 @@ async function main() {
         entries: [{ binding: 0, resource: { buffer: depthUniBuffer } }],
     });
 
-
+    let orbitAngle = 0;
+    let radius = 2
     // Camera, matrix etc. setup
     const aspect = canvas.width / canvas.height
     const upVec = vec3(0.0, 1.0, 0.0)
-    const eye = vec3(1.0, 1.5, 1.5);
+    let eye = vec3(radius * Math.sin(orbitAngle), 1.5, radius * Math.cos(orbitAngle))
     const lookAtPoint = vec3(0.0, 0.0, 0.0);
 
-    const viewMatrix = lookAt(eye, lookAtPoint, upVec)
-    const projectionMatrix = perspective(90.0, aspect, 0.1, 100.0)
-    const modelViewProjectionMatrix = mat4();
-    const transformationMatrix = mult(projectionMatrix, mult(viewMatrix, modelViewProjectionMatrix))
+    let viewMatrix = lookAt(eye, lookAtPoint, upVec)
+    let projectionMatrix = perspective(90.0, aspect, 0.1, 100.0)
+    let modelViewProjectionMatrix = mat4();
+    let transformationMatrix = mult(projectionMatrix, mult(viewMatrix, modelViewProjectionMatrix))
 
     // Setup point light and matrices
     let pointLight = vec3(0.5, 1.5, -2);
@@ -318,12 +322,51 @@ async function main() {
     device.queue.writeBuffer(eyeUniBuffer, 0, eyeData);
     device.queue.writeBuffer(depthUniBuffer, 0, depthData);
 
+
+    let orbiting = false
+
+    orbitButton.addEventListener("click", function () {
+
+
+        orbiting = !orbiting
+        requestAnimationFrame(animate)
+    })
+
+    function animate() {
+        // Recalculate matrices
+        eye = vec3(radius * Math.sin(orbitAngle), 1.5, radius * Math.cos(orbitAngle))
+        viewMatrix = lookAt(eye, lookAtPoint, upVec);
+        transformationMatrix = mult(projectionMatrix, mult(viewMatrix, modelViewProjectionMatrix))
+
+        // Update uniform data
+        eyeData.set(flatten(transformationMatrix));
+        eyeData.set(flatten(viewMatrix), mat4Length);
+
+        //depthData.set(flatten(transformationMatrix));
+
+
+        console.log("Animate")
+        if (orbiting) {
+            orbitAngle += 0.01
+
+            device.queue.writeBuffer(eyeUniBuffer, 0, eyeData);
+            //device.queue.writeBuffer(depthUniBuffer, 0, depthData);
+
+            requestAnimationFrame(animate)
+        } else {
+            device.queue.writeBuffer(eyeUniBuffer, 0, eyeData);
+            // device.queue.writeBuffer(depthUniBuffer, 0, depthData);
+
+        }
+        render()
+    }
+
     function render() {
         const encoder = device.createCommandEncoder();
         const depthPass = encoder.beginRenderPass({
             label: "Depth pass",
             colorAttachments: [{
-                view: canvasTexture.createView(),
+                view: context.getCurrentTexture().createView(),
                 label: "depth color att.",
                 loadOp: "clear",
                 clearValue: [0.5, 0.5, 0.5, 1.0],
@@ -349,7 +392,7 @@ async function main() {
             label: "render pass",
             colorAttachments: [{
                 view: msaaTexture.createView(),
-                resolveTarget: canvasTexture.createView(),
+                resolveTarget: context.getCurrentTexture().createView(),
                 loadOp: "clear",
                 clearValue: [0.5, 0.5, 0.5, 1.0],
                 storeOp: "store",
