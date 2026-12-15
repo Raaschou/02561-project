@@ -1,1 +1,1 @@
-### It's kinda empty in here
+This is a project related to course 02561. It is an implementation of subsurface scattering using [Nvidea's GPU Gems](https://developer.nvidia.com/gpugems/gpugems/part-iii-materials/chapter-16-real-time-approximations-subsurface-scattering) as inspiration.
