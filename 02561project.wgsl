@@ -12,6 +12,7 @@ struct Uniforms {
     lightViewMat: mat4x4f,
     lightViewProjMat: mat4x4f,
     lightPos: vec3f,
+    cameraPos: vec3f,
 }
 
 const k_d: f32 = 0.50;
@@ -20,6 +21,10 @@ const L_a: f32 = 0.4;
 const shine: f32 = 100.0;
 const k_s: f32 = 0.3;
 const specularColor: vec3f = vec3f(1.0, 1.0, 1.0);
+const white: vec3f = vec3f(1.0);
+const red: vec3f = vec3f(0.75, 0.0, 0.0);
+const jade: vec3f = vec3f(0, 0.659, 0.42);
+const light_jade: vec3f = vec3f(0, 0.961, 0.612);
 
 @group(0) @binding(0)
 var<uniform> uniforms: Uniforms;
@@ -50,8 +55,9 @@ fn main_vs(
 // 16.4 from GPU Gems
 fn trace(point: vec3f) -> f32 {
     let clip = uniforms.lightViewProjMat * vec4f(point, 1.0);
-
     let ndc = clip.xyz / clip.w;
+    // Transform from webgpu coordiantes -1,1 to 0,1
+    // and flip y of texture
     let uv = vec2f(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
 
     let pixel = vec2i(uv * vec2f(textureDimensions(depthMap)));
@@ -70,42 +76,30 @@ fn trace(point: vec3f) -> f32 {
 
 @fragment
 fn main_fs(in: VSOut) -> @location(0) vec4f {
-    let depth = textureLoad(depthMap, vec2i(in.texCoord), 0).xy;
-    let wrap = 0.75;
-    let white = vec3f(1.0);
-    let red = vec3f(0.75, 0.0, 0.0);
-
     // Phong implementation from w09p1
     //let color = textureSample(myTexture, mySampler, in.texCoord);
-    let color = white;
+    let color = jade;
     let rgb = color.rgb;
     // Phong
+    // let w_i = normalize(-(uniforms.cameraPos - uniforms.lightPos));
     let w_i = normalize(uniforms.lightPos - in.worldPos.xyz);
+    let w_o = normalize(uniforms.cameraPos - in.worldPos.xyz);
+    let nDotL = dot(normalize(in.normal), w_i);
     let normal = normalize(in.normal);
     let cos_theta = dot(normal, w_i);
     let w_r = normalize(2.0 * (dot(w_i, normal)) * normal - w_i);
-    let w_o = normalize(-(in.worldPos.xyz));
+    // let w_o = normalize(-(uniforms.cameraPos.xyz));
+
     let specular = select(0.0, pow(max(dot(w_r, w_o), 0.0), shine), cos_theta > 0.0);
     let L_phong = k_s * specularColor * L_e * pow(max(dot(w_r, w_o), 0), shine);
     let L_rd = k_d * rgb * L_e * max(cos_theta, 0);
     let L_ra = k_d * rgb * L_a;
     let L_o = L_rd + L_phong + L_ra;
 
-    // Simple Lambertian shading
-    let nDotL = dot(uniforms.lightPos, in.normal);
-    let diff = nDotL * 0.5 + 0.5;
-    let diffuse = max(0, nDotL);
-    let scatterColor = vec3f(0.75, 0.05, 0.02);
-
-    let wrapDiffuse = max(0, (nDotL + wrap) / (1 + wrap));
-    // Temporary grey coloring, because in.color is 
-    // coloring teapot white with no shading
-    let grey = vec3f(0.75);
-
     let s = trace(in.worldPos.xyz);
-    let sigma_t = 0.4;
-    let eval = exp(-s * sigma_t) * red;
-    // apply sss as simple diffuse
-    let sss = eval * max(0, -nDotL);
-    return vec4f(L_o * white + sss, 1);
+
+    let sigma_t = 0.3;
+    let albedo = vec3f(0.5);
+    let sss = exp(-s * sigma_t) * albedo * light_jade;
+    return vec4f(L_o * jade + sss, 1);
 }
