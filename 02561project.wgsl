@@ -49,16 +49,20 @@ fn main_vs(
 
 // 16.4 from GPU Gems
 fn trace(point: vec3f) -> f32 {
-    let texCoord = uniforms.lightViewProjMat * vec4f(point, 1.0);
-    // get distance from light at entry point
+    let clip = uniforms.lightViewProjMat * vec4f(point, 1.0);
 
-    let d_i = textureLoad(depthMap, vec2i(texCoord.xy), 0).r;
-    //let d_i = vec4f(1.0);
-    // transform position to light space
+    let ndc = clip.xyz / clip.w;
+    let uv = vec2f(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
+
+    let pixel = vec2i(uv * vec2f(textureDimensions(depthMap)));
+
+    // Light in
+    let d_i = textureLoad(depthMap, pixel, 0).r;
+
     let Plight = uniforms.lightViewMat * vec4f(point, 1.0);
-    // distance of this pixel from light (exit)
-    let d_o = length(Plight);
-    // calculate depth
+    // Light out
+    let d_o = length(Plight.xyz);
+
     let s = d_o - d_i;
 
     return s;
