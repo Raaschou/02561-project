@@ -198,7 +198,7 @@ async function main() {
         fragment: {
             module: depthWgsl,
             entryPoint: 'main_fs_depth',
-            targets: [{ format: canvasFormat }],
+            targets: [{ format: "r32float" }],
         },
         depthStencil: {
             depthWriteEnabled: true,
@@ -235,12 +235,19 @@ async function main() {
     const depthMap = device.createTexture({
         label: "Depth map",
         size: [canvas.width, canvas.height],
-        format: 'depth32float',
+        format: 'r32float',
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     });
 
     depthMap.sampler = device.createSampler({
         label: "depthMap sampler",
+    });
+
+    const depthPassTexture = device.createTexture({
+        label: "Depth map tex",
+        size: [canvas.width, canvas.height],
+        format: 'depth32float',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     });
 
 
@@ -366,14 +373,13 @@ async function main() {
         const depthPass = encoder.beginRenderPass({
             label: "Depth pass",
             colorAttachments: [{
-                view: context.getCurrentTexture().createView(),
+                view: depthMap.createView(),
                 label: "depth color att.",
                 loadOp: "clear",
-                clearValue: [0.5, 0.5, 0.5, 1.0],
                 storeOp: "store",
             }],
             depthStencilAttachment: {
-                view: depthMap.createView(),
+                view: depthPassTexture.createView(),
                 depthClearValue: 1.0,
                 depthLoadOp: 'clear',
                 depthStoreOp: 'store',
