@@ -20,7 +20,7 @@ async function main() {
 
     // Setup obj using OBJParser instead of subdivider
     const obj_filename = "../3d_models/utah_teapot.obj";
-    const obj = await readOBJFile(obj_filename, 0.25, true);
+    const obj = await readOBJFile(obj_filename, 1, true);
 
     /*  const bumbFilename = "../3d_models/lpshead/lambertian.jpg";
      const response = await fetch(bumbFilename);
@@ -41,7 +41,7 @@ async function main() {
 
     const objTexCoords = obj.texCoords
     const flatTexCoords = flatten(objTexCoords)
-
+    //const flatTexCoords = new Float32Array(1)
 
     const objPosBuffer = device.createBuffer({
         label: "positions buffer",
@@ -251,7 +251,7 @@ async function main() {
     });
 
 
-    const uniformBufferSize = (4 * 16) * 4 + 4 * 4; // 4x4 matrix * 4 + vec3
+    const uniformBufferSize = (4 * 16) * 4 + 4 * 4 * 2; // 4x4 matrix * 4 + vec3 * 2
 
     const eyeUniBuffer = device.createBuffer({
         size: uniformBufferSize,
@@ -289,11 +289,12 @@ async function main() {
     });
 
     let orbitAngle = 0;
-    let radius = 2
+    const radius = 7;
+    const eyeHeight = 3;
     // Camera, matrix etc. setup
     const aspect = canvas.width / canvas.height
     const upVec = vec3(0.0, 1.0, 0.0)
-    let eye = vec3(radius * Math.sin(orbitAngle), 1.5, radius * Math.cos(orbitAngle))
+    let eye = vec3(radius * Math.sin(orbitAngle), eyeHeight, radius * Math.cos(orbitAngle))
     const lookAtPoint = vec3(0.0, 0.0, 0.0);
 
     let viewMatrix = lookAt(eye, lookAtPoint, upVec)
@@ -302,16 +303,18 @@ async function main() {
     let transformationMatrix = mult(projectionMatrix, mult(viewMatrix, modelViewProjectionMatrix))
 
     // Setup point light and matrices
-    let pointLight = vec3(0.5, 1.5, -2);
+    let pointLight = vec3(0.5, eyeHeight, -15);
     // Approximate center of mass, maybe, who knows
     const lightTarget = vec3(0, 0.5, 0.0);
+
     let lightView = lookAt(pointLight, lightTarget, upVec)
 
     let lightViewProj = mult(projectionMatrix, lightView)
 
     // Set uniform data
-    const uniformArraySize = 16 + 16 + 16 + 16 + 3 // 4x4 * 4 + 1*3
+    const uniformArraySize = 16 + 16 + 16 + 16 + 3 + 3  // 4x4 * 4 + 1*3 * 2
     const mat4Length = flatten(mat4()).length
+    const vec3length = flatten(vec3()).length
 
     let eyeData = new Float32Array(uniformArraySize);
     eyeData.set(flatten(transformationMatrix));
@@ -319,12 +322,12 @@ async function main() {
     eyeData.set(flatten(lightView), mat4Length * 2);
     eyeData.set(flatten(lightViewProj), mat4Length * 3);
     eyeData.set(flatten(pointLight), mat4Length * 4);
+    eyeData.set(flatten(eye), mat4Length * 4 + vec3length)
 
     let depthData = new Float32Array(uniformArraySize);
     depthData.set(flatten(transformationMatrix));
     depthData.set(flatten(lightView), mat4Length);
     depthData.set(flatten(lightViewProj), mat4Length * 2);
-    depthData.set(flatten(pointLight), mat4Length * 3);
 
     device.queue.writeBuffer(eyeUniBuffer, 0, eyeData);
     device.queue.writeBuffer(depthUniBuffer, 0, depthData);
@@ -333,36 +336,36 @@ async function main() {
     let orbiting = false
 
     orbitButton.addEventListener("click", function () {
-
-
         orbiting = !orbiting
         requestAnimationFrame(animate)
     })
 
     function animate() {
         // Recalculate matrices
-        eye = vec3(radius * Math.sin(orbitAngle), 1.5, radius * Math.cos(orbitAngle))
+        eye = vec3(radius * Math.sin(orbitAngle), eyeHeight, radius * Math.cos(orbitAngle))
         viewMatrix = lookAt(eye, lookAtPoint, upVec);
         transformationMatrix = mult(projectionMatrix, mult(viewMatrix, modelViewProjectionMatrix))
 
         // Update uniform data
         eyeData.set(flatten(transformationMatrix));
         eyeData.set(flatten(viewMatrix), mat4Length);
+        eyeData.set(flatten(eye), mat4Length * 4 + vec3length)
 
         //depthData.set(flatten(transformationMatrix));
+        depthData.set(flatten(transformationMatrix));
+        depthData.set(flatten(lightView), mat4Length);
+        depthData.set(flatten(lightViewProj), mat4Length * 2);
 
-
-        console.log("Animate")
         if (orbiting) {
             orbitAngle += 0.01
 
             device.queue.writeBuffer(eyeUniBuffer, 0, eyeData);
-            //device.queue.writeBuffer(depthUniBuffer, 0, depthData);
+            device.queue.writeBuffer(depthUniBuffer, 0, depthData);
 
             requestAnimationFrame(animate)
         } else {
             device.queue.writeBuffer(eyeUniBuffer, 0, eyeData);
-            // device.queue.writeBuffer(depthUniBuffer, 0, depthData);
+            device.queue.writeBuffer(depthUniBuffer, 0, depthData);
 
         }
         render()
