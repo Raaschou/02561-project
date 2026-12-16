@@ -108,9 +108,9 @@ async function main() {
 
     const texCoordBufferLayout = {
         label: "texture buffer layout",
-        arrayStride: sizeof["vec2"],
+        arrayStride: sizeof["vec3"],
         attributes: [{
-            format: "float32x2",
+            format: "float32x3",
             offset: 0,
             shaderLocation: 3,
         }]

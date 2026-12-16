@@ -2,7 +2,7 @@ struct VSOut {
     @builtin(position) position: vec4f,
     @location(0) normal: vec3f,
     @location(1) color: vec4f,
-    @location(2) texCoord: vec2f,
+    @location(2) texCoord: vec3f,
     @location(3) worldPos: vec4f,
 }
 
@@ -38,7 +38,7 @@ fn main_vs(
     @location(0) inPos: vec4f,
     @location(1) inNormal: vec3f,
     @location(2) inColor: vec4f,
-    @location(3) inCoord: vec2f,
+    @location(3) inCoord: vec3f,
 ) -> VSOut {
     var vsOut: VSOut;
 
