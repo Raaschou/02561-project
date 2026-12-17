@@ -89,8 +89,9 @@ fn main_fs(in: VSOut) -> @location(0) vec4f {
     let cos_theta = dot(normal, w_i);
     let w_r = normalize(2.0 * (dot(w_i, normal)) * normal - w_i);
 
+    // Make hightlight conditional, so it isn't drawn in "shadow"
     let specular = select(0.0, pow(max(dot(w_r, w_o), 0.0), shine), cos_theta > 0.0);
-    let L_phong = k_s * specularColor * L_e * pow(max(dot(w_r, w_o), 0), shine);
+    let L_phong = k_s * specularColor * L_e * specular;
     let L_rd = k_d * rgb * L_e * max(cos_theta, 0);
     let L_ra = k_d * rgb * L_a;
     let L_o = L_rd + L_phong + L_ra;
