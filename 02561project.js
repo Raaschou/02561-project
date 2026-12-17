@@ -17,15 +17,18 @@ async function main() {
 
     const orbitButton = document.getElementById("orbit")
 
+    // Get jade texture
+
+    let filename = "../textures/jade.jpg";
+    const response = await fetch(filename);
+    const blob = await response.blob();
+    const jadeImg = await createImageBitmap(blob, { colorSpaceConversion: "none" });
 
     // Setup obj using OBJParser instead of subdivider
     const obj_filename = "../3d_models/utah_teapot.obj";
     const obj = await readOBJFile(obj_filename, 1, true);
 
-    /*  const bumbFilename = "../3d_models/lpshead/lambertian.jpg";
-     const response = await fetch(bumbFilename);
-     const blob = await response.blob();
-     const lpsTexture = await createImageBitmap(blob, { colorSpaceConversion: "none" }); */
+
 
     const objVertices = obj.vertices;
     const flatObjVertices = flatten(objVertices);
@@ -137,8 +140,8 @@ async function main() {
         entries: [
             { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: {} },
             { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: "unfilterable-float" } },
-            { binding: 2, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
-            //{ binding: 3, visibility: GPUShaderStage.FRAGMENT },
+            { binding: 2, visibility: GPUShaderStage.FRAGMENT, texture: {} },
+            { binding: 3, visibility: GPUShaderStage.FRAGMENT, sampler: {} },
         ],
     });
 
@@ -251,6 +254,31 @@ async function main() {
     });
 
 
+    let jadeTex = device.createTexture({
+        size: [jadeImg.width, jadeImg.height, 1],
+        format: "rgba8unorm",
+        mipLevelCount: numMipLevels(jadeImg.width, jadeImg.height),
+        usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
+    });
+
+    device.queue.copyExternalImageToTexture(
+        { source: jadeImg, flipY: false },
+        { texture: jadeTex },
+        { width: jadeImg.width, height: jadeImg.height },
+    );
+
+    generateMipmap(device, jadeTex);
+
+    let jadeSampler = device.createSampler({
+        label: "Texture sampler",
+        addressModeU: "repeat",
+        addressModeV: "repeat",
+        minFilter: "nearest",
+        magFilter: "nearest",
+        mipmapFilter: "linear",
+    });
+
+
     const uniformBufferSize = (4 * 16) * 4 + 4 * 4 * 2; // 4x4 matrix * 4 + vec3 * 2
 
     const eyeUniBuffer = device.createBuffer({
@@ -272,7 +300,11 @@ async function main() {
             },
             {
                 binding: 2,
-                resource: depthMap.sampler
+                resource: jadeTex.createView()
+            },
+            {
+                binding: 3,
+                resource: jadeSampler
             },
         ],
     });

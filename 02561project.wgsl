@@ -31,7 +31,9 @@ var<uniform> uniforms: Uniforms;
 @group(0) @binding(1)
 var depthMap: texture_2d<f32>;
 @group(0) @binding(2)
-var depthMapSampler: sampler;
+var jadeTex: texture_2d<f32>;
+@group(0) @binding(3)
+var jadeSampler: sampler;
 
 @vertex
 fn main_vs(
@@ -77,18 +79,16 @@ fn trace(point: vec3f) -> f32 {
 @fragment
 fn main_fs(in: VSOut) -> @location(0) vec4f {
     // Phong implementation from w09p1
-    //let color = textureSample(myTexture, mySampler, in.texCoord);
-    let color = jade;
+    let color = textureSample(jadeTex, jadeSampler, in.texCoord.xy);
+    //let color = jade;
     let rgb = color.rgb;
     // Phong
-    // let w_i = normalize(-(uniforms.cameraPos - uniforms.lightPos));
     let w_i = normalize(uniforms.lightPos - in.worldPos.xyz);
     let w_o = normalize(uniforms.cameraPos - in.worldPos.xyz);
     let nDotL = dot(normalize(in.normal), w_i);
     let normal = normalize(in.normal);
     let cos_theta = dot(normal, w_i);
     let w_r = normalize(2.0 * (dot(w_i, normal)) * normal - w_i);
-    // let w_o = normalize(-(uniforms.cameraPos.xyz));
 
     let specular = select(0.0, pow(max(dot(w_r, w_o), 0.0), shine), cos_theta > 0.0);
     let L_phong = k_s * specularColor * L_e * pow(max(dot(w_r, w_o), 0), shine);
@@ -96,10 +96,13 @@ fn main_fs(in: VSOut) -> @location(0) vec4f {
     let L_ra = k_d * rgb * L_a;
     let L_o = L_rd + L_phong + L_ra;
 
+    // Distance from light in to light out
     let s = trace(in.worldPos.xyz);
 
+    // Extinction coeff
     let sigma_t = 0.3;
     let albedo = vec3f(0.5);
     let sss = exp(-s * sigma_t) * albedo * light_jade;
-    return vec4f(L_o * jade + sss, 1);
+
+    return vec4f(L_o * color.rgb + sss, 1);
 }
