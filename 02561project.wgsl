@@ -80,7 +80,6 @@ fn trace(point: vec3f) -> f32 {
 fn main_fs(in: VSOut) -> @location(0) vec4f {
     // Phong implementation from w09p1
     let color = textureSample(jadeTex, jadeSampler, in.texCoord.xy);
-    //let color = jade;
     let rgb = color.rgb;
     // Phong
     let w_i = normalize(uniforms.lightPos - in.worldPos.xyz);

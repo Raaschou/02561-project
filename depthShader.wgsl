@@ -18,9 +18,11 @@ var depthMap: texture_2d<f32>;
 fn main_vs_depth(@location(0) inPos: vec4f, @location(1) inNormal: vec3f) -> VSOut {
     var vsOut: VSOut;
 
-    let grow = 0.001;
     // scale vertex along normal
     // scaling to avoid articacts per GPU gems
+    let grow = 0.001;
+    // assignment to make reference to inPos
+    // because += can only be used with ref
     var p = inPos;
     p += vec4f(inNormal * grow, 0);
 

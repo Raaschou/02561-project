@@ -18,13 +18,12 @@ async function main() {
     const orbitButton = document.getElementById("orbit")
 
     // Get jade texture
-
     let filename = "../textures/jade.jpg";
     const response = await fetch(filename);
     const blob = await response.blob();
     const jadeImg = await createImageBitmap(blob, { colorSpaceConversion: "none" });
 
-    // Setup obj using OBJParser instead of subdivider
+    // Get 3D model
     const obj_filename = "../3d_models/utah_teapot.obj";
     const obj = await readOBJFile(obj_filename, 1, true);
 
@@ -34,13 +33,10 @@ async function main() {
     const flatObjVertices = flatten(objVertices);
 
     const objIndices = obj.indices;
-    const flatObjIndices = flatten(objIndices);
 
     const objNormals = obj.normals;
     const flatObjNormals = flatten(objNormals);
 
-    const objColors = obj.colors;
-    const flatObjColors = flatten(objColors)
 
     const objTexCoords = obj.texCoords
     const flatTexCoords = flatten(objTexCoords)
@@ -279,7 +275,7 @@ async function main() {
     });
 
 
-    const uniformBufferSize = (4 * 16) * 4 + 4 * 4 * 2; // 4x4 matrix * 4 + vec3 * 2
+    const uniformBufferSize = (4 * 16) * 4 + (4 * 4) * 2; // 4x4 matrix * 4 + vec3 * 2
 
     const eyeUniBuffer = device.createBuffer({
         size: uniformBufferSize,
@@ -383,7 +379,6 @@ async function main() {
         eyeData.set(flatten(viewMatrix), mat4Length);
         eyeData.set(flatten(eye), mat4Length * 4 + vec3length)
 
-        //depthData.set(flatten(transformationMatrix));
         depthData.set(flatten(transformationMatrix));
         depthData.set(flatten(lightView), mat4Length);
         depthData.set(flatten(lightViewProj), mat4Length * 2);
@@ -455,7 +450,6 @@ async function main() {
         pass.setIndexBuffer(objIndexBuffer, 'uint32');
 
         pass.drawIndexed(objIndices.length);
-        //pass.draw(positions.length);
         pass.end();
         device.queue.submit([encoder.finish()]);
 
